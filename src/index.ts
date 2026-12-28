@@ -454,7 +454,7 @@ export class I18n {
    * Translates the given message based on a count and watch for changes.
    */
   wTransChoice(key: string, number: number, replacements: ReplacementsInterface = {}): ComputedRef<string> {
-    const message = this.wTrans(key, replacements)
+    const message = this.wTrans(key)
 
     replacements.count = number.toString()
 
@@ -488,18 +488,24 @@ export class I18n {
   makeReplacements(message?: string, replacements?: ReplacementsInterface): string {
     const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
-    Object.entries(replacements || [])
-      .sort((a, b) => (a[0].length >= b[0].length ? -1 : 1))
-      .forEach(([key, value]) => {
-        value = value.toString()
+    const placeholders: Record<string, string> = {}
+    for (const [key, value] of Object.entries(replacements || {})) {
+      const text = value.toString()
+      placeholders[`:${capitalize(key)}`] = capitalize(text)
+      placeholders[`:${key.toUpperCase()}`] = text.toUpperCase()
+      placeholders[`:${key}`] = text
+    }
 
-        message = (message || '')
-          .replace(new RegExp(`:${key}`, 'g'), value)
-          .replace(new RegExp(`:${key.toUpperCase()}`, 'g'), value.toUpperCase())
-          .replace(new RegExp(`:${capitalize(key)}`, 'g'), capitalize(value))
-      })
+    const keys = Object.keys(placeholders)
+    if (!keys.length) return message
 
-    return message
+    // Match the longest placeholder first and never scan inserted values again.
+    const pattern = keys
+      .sort((a, b) => b.length - a.length)
+      .map((key) => key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      .join('|')
+
+    return (message || '').replace(new RegExp(pattern, 'g'), (key) => placeholders[key])
   }
 
   /**

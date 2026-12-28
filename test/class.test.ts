@@ -119,3 +119,27 @@ it('handles a missing JSON language while PHP translations load asynchronously',
     delete process.env.LARAVEL_VUE_I18N_HAS_PHP
   }
 })
+
+it('treats dollar sequences as literal replacement text', () => {
+  const i18n = new I18n()
+  expect(i18n.trans('Total: :amount', { amount: 'US$$100 $&' })).toBe('Total: US$$100 $&')
+})
+
+it('only replaces placeholders in the original message', () => {
+  const i18n = new I18n()
+  expect(i18n.trans('User :username (#:id)', { username: 'Bob :id', id: '7' })).toBe('User Bob :id (#7)')
+})
+
+it('matches placeholder keys literally and preserves case variants', () => {
+  const i18n = new I18n()
+  expect(i18n.trans(':a.b :A.b :A.B :axb :(', { 'a.b': 'item', '(': 'open' })).toBe('item Item ITEM :axb open')
+})
+
+it('selects the plural form before inserting replacement text', () => {
+  const i18n = new I18n({ lang: 'en' })
+  expect(i18n.transChoice('one|:count for :name', 2, { name: 'Bob :count' })).toBe('2 for Bob :count')
+})
+
+it('uses uppercase replacements for single-letter uppercase placeholders', () => {
+  expect(new I18n().trans(':A :a', { a: 'item' })).toBe('ITEM item')
+})
